@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Map Features Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-item {
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 4px solid #ddd;
+            background: #f9f9f9;
+        }
+        .test-item.pass {
+            border-left-color: #4caf50;
+            background: #e8f5e9;
+        }
+        .test-item.fail {
+            border-left-color: #f44336;
+            background: #ffebee;
+        }
+        .test-item.pending {
+            border-left-color: #ff9800;
+            background: #fff3e0;
+        }
+        button {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #1976D2;
+        }
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+        .status {
+            font-weight: bold;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🗺️ Map Features Test Suite</h1>
+    <p>Run this test after opening the main application and generating an itinerary.</p>
+    
+    <div class="test-section">
+        <h2>Test Controls</h2>
+        <button onclick="runAllTests()">Run All Tests</button>
+        <button onclick="clearResults()">Clear Results</button>
+        <button onclick="checkMapVisibility()">Check Map Visibility</button>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="testResults"></div>
+    </div>
+
+    <script>
+        const tests = [
+            {
+                name: 'Map Pane Exists',
+                test: () => {
+                    const pane = document.getElementById('mapPane');
+                    return pane !== null;
+                },
+                message: 'Map pane element should exist'
+            },
+            {
+                name: 'Map Container Exists',
+                test: () => {
+                    const container = document.getElementById('tripMap');
+                    return container !== null;
+                },
+                message: 'Map container element should exist'
+            },
+            {
+                name: 'Collapse Button Exists',
+                test: () => {
+                    const btn = document.getElementById('mapCollapseBtn');
+                    return btn !== null;
+                },
+                message: 'Collapse button should exist'
+            },
+            {
+                name: 'Collapse Button Has Icon',
+                test: () => {
+                    const btn = document.getElementById('mapCollapseBtn');
+                    if (!btn) return false;
+                    return btn.querySelector('svg') !== null;
+                },
+                message: 'Collapse button should have SVG icon'
+            },
+            {
+                name: 'Day View Controls Removed',
+                test: () => {
+                    const daySelect = document.getElementById('mapDaySelect');
+                    return daySelect === null;
+                },
+                message: 'Day view dropdown should be removed'
+            },
+            {
+                name: 'Recenter Button Removed',
+                test: () => {
+                    const recenterBtn = document.getElementById('recenterMapBtn');
+                    return recenterBtn === null;
+                },
+                message: 'Recenter button should be removed'
+            },
+            {
+                name: 'Map Pane Visible',
+                test: () => {
+                    const pane = document.getElementById('mapPane');
+                    if (!pane) return false;
+                    const style = window.getComputedStyle(pane);
+                    return style.display !== 'none' && !pane.classList.contains('collapsed');
+                },
+                message: 'Map pane should be visible and not collapsed'
+            },
+            {
+                name: 'Leaflet Library Loaded',
+                test: () => {
+                    return typeof L !== 'undefined';
+                },
+                message: 'Leaflet library should be loaded'
+            },
+            {
+                name: 'Map Instance Created',
+                test: () => {
+                    // This will only work if map has been initialized
+                    return typeof window.mapInstance !== 'undefined' || 
+                           (typeof L !== 'undefined' && document.getElementById('tripMap')?.hasChildNodes());
+                },
+                message: 'Map instance should be created (check after generating itinerary)'
+            },
+            {
+                name: 'Show Button Hidden When Map Visible',
+                test: () => {
+                    const showBtn = document.getElementById('mapShowBtn');
+                    if (!showBtn) return false;
+                    const pane = document.getElementById('mapPane');
+                    if (!pane) return false;
+                    const isCollapsed = pane.classList.contains('collapsed');
+                    return isCollapsed ? showBtn.style.display !== 'none' : showBtn.style.display === 'none';
+                },
+                message: 'Show button should be hidden when map is visible'
+            },
+            {
+                name: 'Itinerary Section Width Adjusts',
+                test: () => {
+                    const section = document.getElementById('itinerarySection');
+                    if (!section) return false;
+                    const style = window.getComputedStyle(section);
+                    const paddingRight = parseInt(style.paddingRight);
+                    const isCollapsed = section.classList.contains('map-collapsed');
+                    return isCollapsed ? paddingRight < 400 : paddingRight >= 400;
+                },
+                message: 'Itinerary section padding should adjust when map is collapsed'
+            }
+        ];
+
+        function runAllTests() {
+            const resultsDiv = document.getElementById('testResults');
+            resultsDiv.innerHTML = '<h3>Running tests...</h3>';
+            
+            setTimeout(() => {
+                resultsDiv.innerHTML = '<h3>Test Results:</h3>';
+                let passed = 0;
+                let failed = 0;
+                
+                tests.forEach((test, index) => {
+                    const result = test.test();
+                    const item = document.createElement('div');
+                    item.className = `test-item ${result ? 'pass' : 'fail'}`;
+                    item.innerHTML = `
+                        <strong>Test ${index + 1}: ${test.name}</strong>
+                        <span class="status">${result ? '✅ PASS' : '❌ FAIL'}</span>
+                        <p>${test.message}</p>
+                    `;
+                    resultsDiv.appendChild(item);
+                    if (result) passed++; else failed++;
+                });
+                
+                const summary = document.createElement('div');
+                summary.className = 'test-item';
+                summary.style.borderLeftColor = failed === 0 ? '#4caf50' : '#f44336';
+                summary.style.background = failed === 0 ? '#e8f5e9' : '#ffebee';
+                summary.innerHTML = `
+                    <strong>Summary:</strong> ${passed} passed, ${failed} failed out of ${tests.length} tests
+                `;
+                resultsDiv.appendChild(summary);
+            }, 100);
+        }
+
+        function clearResults() {
+            document.getElementById('testResults').innerHTML = '';
+        }
+
+        function checkMapVisibility() {
+            const pane = document.getElementById('mapPane');
+            const container = document.getElementById('tripMap');
+            const section = document.getElementById('itinerarySection');
+            
+            if (!pane || !container || !section) {
+                alert('Map elements not found. Make sure you have the main application open.');
+                return;
+            }
+            
+            const paneStyle = window.getComputedStyle(pane);
+            const containerStyle = window.getComputedStyle(container);
+            const sectionStyle = window.getComputedStyle(section);
+            
+            const info = `
+Map Visibility Check:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Map Pane:
+  - Display: ${paneStyle.display}
+  - Visibility: ${paneStyle.visibility}
+  - Opacity: ${paneStyle.opacity}
+  - Transform: ${paneStyle.transform}
+  - Is Collapsed: ${pane.classList.contains('collapsed')}
+  - Position: ${paneStyle.position}
+  - Right: ${paneStyle.right}
+  - Top: ${paneStyle.top}
+  - Width: ${paneStyle.width}
+  - Height: ${paneStyle.height}
+
+Map Container:
+  - Display: ${containerStyle.display}
+  - Width: ${containerStyle.width}
+  - Height: ${containerStyle.height}
+  - Has Children: ${container.hasChildNodes()}
+
+Itinerary Section:
+  - Padding Right: ${sectionStyle.paddingRight}
+  - Is Collapsed: ${section.classList.contains('map-collapsed')}
+
+Leaflet:
+  - Loaded: ${typeof L !== 'undefined' ? 'Yes' : 'No'}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            `;
+            
+            console.log(info);
+            alert(info);
+        }
+
+        // Auto-run tests when page loads
+        window.addEventListener('load', () => {
+            console.log('Test page loaded. Click "Run All Tests" to test map features.');
+        });
+    </script>
+</body>
+</html>
+
+

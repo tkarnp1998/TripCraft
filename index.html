@@ -11,6 +11,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap"
     rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="styles/main.css">
 </head>
 
@@ -353,18 +355,31 @@
 
       <!-- Trip Map -->
       <div class="trip-map-section">
-        <h3>🗺️ Trip Overview Map</h3>
-        <div class="trip-map" id="tripMap">
-          <div class="map-illustration">
-            <svg viewBox="0 0 400 250" class="map-svg" id="mapSvg">
-              <!-- Map will be rendered dynamically -->
-            </svg>
+        <div class="map-pane" id="mapPane">
+          <div class="map-pane-header">
+            <div>
+              <h3>🗺️ Trip Map & Routes</h3>
+              <p class="map-pane-subtitle">Pins, routes, and travel time per day</p>
+            </div>
+            <button class="map-collapse-btn" id="mapCollapseBtn" type="button" title="Collapse map">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 6L8 10L4 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
           </div>
-          <div class="map-legend" id="mapLegend">
-            <!-- Legend generated dynamically -->
+          <div class="map-container" id="tripMap"></div>
+          <div class="map-routes" id="mapRoutesList">
+            <p class="map-routes-placeholder">Routes for the day will appear here.</p>
           </div>
         </div>
       </div>
+
+      <!-- Floating button to show map when collapsed -->
+      <button class="map-show-btn" id="mapShowBtn" type="button" style="display: none;" title="Show map">
+        <svg width="20" height="20" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
 
       <!-- Day Tabs -->
       <div class="day-tabs" id="dayTabs"></div>
@@ -469,6 +484,8 @@
     </div>
   </div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="scripts/app.js"></script>
 </body>
 

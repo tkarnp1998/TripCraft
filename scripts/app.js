@@ -29,6 +29,9 @@ const state = {
     selectedActivity: null,
     selectedHotel: null,
     selectedFlight: null,
+    selectedEvents: [],
+    selectedMapDay: 0,
+    mapCollapsed: false,
 
     // Cost tracking
     costs: {
@@ -44,6 +47,10 @@ const state = {
     tripHistory: [],
     currentChatTab: 'chat'
 };
+
+let mapInstance = null;
+let mapMarkers = [];
+let mapRouteLine = null;
 
 // ========================================
 // Hotel Data
@@ -243,14 +250,22 @@ const eventsData = {
             icon: '🎄',
             title: 'Arashiyama Hanatouro',
             description: 'Illumination festival in Arashiyama (Dec 8-17)',
-            type: 'festival'
+            type: 'festival',
+            address: 'Arashiyama, Kyoto',
+            coordinates: { lat: 35.0141, lng: 135.6675 },
+            cost: 0,
+            reservation: { type: 'walk-in' }
         },
         {
             id: 'event2',
             icon: '🎎',
             title: 'Geisha Winter Dance',
             description: 'Traditional Miyako Odori performance',
-            type: 'cultural'
+            type: 'cultural',
+            address: 'Gion Corner, Kyoto',
+            coordinates: { lat: 35.0023, lng: 135.7781 },
+            cost: 45,
+            reservation: { type: 'required', bookingUrl: 'https://miyako-odori.jp/en/' }
         }
     ],
     'tokyo': [
@@ -259,14 +274,22 @@ const eventsData = {
             icon: '🎄',
             title: 'Tokyo Winter Illuminations',
             description: 'Marunouchi & Roppongi light displays',
-            type: 'festival'
+            type: 'festival',
+            address: 'Marunouchi, Tokyo',
+            coordinates: { lat: 35.6812, lng: 139.7671 },
+            cost: 0,
+            reservation: { type: 'walk-in' }
         },
         {
             id: 'event2',
             icon: '🎵',
             title: 'Winter Sonic Concert',
             description: 'Major music festival at Tokyo Dome',
-            type: 'concert'
+            type: 'concert',
+            address: 'Tokyo Dome, Bunkyo City, Tokyo',
+            coordinates: { lat: 35.7058, lng: 139.7519 },
+            cost: 120,
+            reservation: { type: 'required', bookingUrl: 'https://www.tokyo-dome.co.jp/' }
         }
     ],
     'default': []
@@ -312,6 +335,197 @@ const activityImages = {
     'ginza': 'https://images.unsplash.com/photo-1549693578-d683be217e58?w=400&h=300&fit=crop',
     'tokyo-station': 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=400&h=300&fit=crop',
     'default': 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=400&h=300&fit=crop'
+};
+
+const cityCoordinates = {
+    kyoto: { lat: 35.0116, lng: 135.7681 },
+    tokyo: { lat: 35.6762, lng: 139.6503 },
+    default: { lat: 37.7749, lng: -122.4194 }
+};
+
+const activityMeta = {
+    kiyomizu: {
+        address: '1 Chome-294 Kiyomizu, Higashiyama Ward, Kyoto',
+        coordinates: { lat: 34.994856, lng: 135.785046 },
+        cost: 5,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'bus'
+    },
+    gion: {
+        address: 'Gionmachi, Higashiyama Ward, Kyoto',
+        coordinates: { lat: 35.003756, lng: 135.778766 },
+        cost: 0,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'walk'
+    },
+    'lunch-gion': {
+        address: '570-123 Gionmachi Minamigawa, Higashiyama Ward, Kyoto',
+        coordinates: { lat: 35.0032, lng: 135.7759 },
+        cost: 40,
+        reservation: { type: 'required', bookingUrl: 'https://www.opentable.com/' },
+        defaultTransport: 'walk'
+    },
+    pontocho: {
+        address: 'Pontocho Alley, Nakagyo Ward, Kyoto',
+        coordinates: { lat: 35.0036, lng: 135.772 },
+        cost: 90,
+        reservation: { type: 'required', bookingUrl: 'https://www.tablecheck.com/' },
+        defaultTransport: 'walk'
+    },
+    bamboo: {
+        address: 'Sagaogurayama Tabuchiyamacho, Ukyo Ward, Kyoto',
+        coordinates: { lat: 35.0141, lng: 135.6675 },
+        cost: 0,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'metro'
+    },
+    tenryuji: {
+        address: '68 Saga Tenryuji Susukinobabacho, Ukyo Ward, Kyoto',
+        coordinates: { lat: 35.0155, lng: 135.6731 },
+        cost: 8,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'walk'
+    },
+    kinkakuji: {
+        address: '1 Kinkakujicho, Kita Ward, Kyoto',
+        coordinates: { lat: 35.0394, lng: 135.7292 },
+        cost: 4,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'bus'
+    },
+    nishiki: {
+        address: 'Nishiki Market, Nakagyo Ward, Kyoto',
+        coordinates: { lat: 35.0054, lng: 135.7647 },
+        cost: 20,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'walk'
+    },
+    fushimi: {
+        address: '68 Fukakusa Yabunouchicho, Fushimi Ward, Kyoto',
+        coordinates: { lat: 34.9671, lng: 135.7727 },
+        cost: 0,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'metro'
+    },
+    'inari-cafe': {
+        address: '5-31 Fukakusa Kaidocho, Fushimi Ward, Kyoto',
+        coordinates: { lat: 34.968, lng: 135.772 },
+        cost: 12,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'walk'
+    },
+    souvenir: {
+        address: 'Kyoto Station, Shimogyo Ward, Kyoto',
+        coordinates: { lat: 34.9855, lng: 135.7585 },
+        cost: 30,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'metro'
+    },
+    departure: {
+        address: 'Kyoto Station, Shimogyo Ward, Kyoto',
+        coordinates: { lat: 34.9855, lng: 135.7585 },
+        cost: 0,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'metro'
+    },
+    sensoji: {
+        address: '2 Chome-3-1 Asakusa, Taito City, Tokyo',
+        coordinates: { lat: 35.7148, lng: 139.7967 },
+        cost: 0,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'metro'
+    },
+    skytree: {
+        address: '1 Chome-1-2 Oshiage, Sumida City, Tokyo',
+        coordinates: { lat: 35.7101, lng: 139.8107 },
+        cost: 25,
+        reservation: { type: 'required', bookingUrl: 'https://www.tokyo-skytree.jp/en/ticket/' },
+        defaultTransport: 'metro'
+    },
+    'ramen-lunch': {
+        address: 'Ichiran Ramen, Shibuya, Tokyo',
+        coordinates: { lat: 35.6595, lng: 139.7005 },
+        cost: 18,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'metro'
+    },
+    shibuya: {
+        address: 'Shibuya Crossing, Tokyo',
+        coordinates: { lat: 35.6595, lng: 139.7005 },
+        cost: 0,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'metro'
+    },
+    meiji: {
+        address: '1-1 Yoyogikamizonocho, Shibuya City, Tokyo',
+        coordinates: { lat: 35.6764, lng: 139.6993 },
+        cost: 0,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'walk'
+    },
+    harajuku: {
+        address: 'Takeshita Street, Shibuya City, Tokyo',
+        coordinates: { lat: 35.6717, lng: 139.703 },
+        cost: 20,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'walk'
+    },
+    omotesando: {
+        address: 'Omotesando, Shibuya City, Tokyo',
+        coordinates: { lat: 35.6654, lng: 139.7123 },
+        cost: 0,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'walk'
+    },
+    shinjuku: {
+        address: 'Shinjuku City, Tokyo',
+        coordinates: { lat: 35.6938, lng: 139.7036 },
+        cost: 50,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'metro'
+    },
+    tsukiji: {
+        address: '4 Chome-16-2 Tsukiji, Chuo City, Tokyo',
+        coordinates: { lat: 35.6655, lng: 139.7708 },
+        cost: 30,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'metro'
+    },
+    ginza: {
+        address: 'Ginza, Chuo City, Tokyo',
+        coordinates: { lat: 35.6716, lng: 139.765 },
+        cost: 0,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'walk'
+    },
+    'tokyo-station': {
+        address: '1 Chome Marunouchi, Chiyoda City, Tokyo',
+        coordinates: { lat: 35.6812, lng: 139.7671 },
+        cost: 0,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'metro'
+    },
+    landmark1: {
+        address: 'Central City Landmark',
+        coordinates: { lat: 37.7749, lng: -122.4194 },
+        cost: 25,
+        reservation: { type: 'walk-in' },
+        defaultTransport: 'walk'
+    },
+    lunch1: {
+        address: 'Downtown Dining',
+        coordinates: { lat: 37.7759, lng: -122.418 },
+        cost: 35,
+        reservation: { type: 'required', bookingUrl: 'https://www.opentable.com/' },
+        defaultTransport: 'walk'
+    },
+    dinner1: {
+        address: 'Waterfront Restaurant',
+        coordinates: { lat: 37.7725, lng: -122.422 },
+        cost: 70,
+        reservation: { type: 'required', bookingUrl: 'https://www.opentable.com/' },
+        defaultTransport: 'car'
+    }
 };
 
 // ========================================
@@ -744,6 +958,54 @@ const sampleItineraries = {
     }
 };
 
+function getDestinationKey() {
+    const dest = state.destination.toLowerCase();
+    if (dest.includes('kyoto')) return 'kyoto';
+    if (dest.includes('tokyo')) return 'tokyo';
+    return 'default';
+}
+
+function applyActivityMeta(itinerary) {
+    if (!itinerary?.days) return;
+    const destKey = getDestinationKey();
+    itinerary.days.forEach(day => {
+        ['morning', 'afternoon', 'evening'].forEach(slot => {
+            day.slots[slot] = (day.slots[slot] || []).map(activity => attachActivityMeta(activity, destKey));
+        });
+    });
+}
+
+function attachActivityMeta(activity, destKey) {
+    const meta = activityMeta[activity.id] || {};
+    const fallbackCoords = cityCoordinates[destKey] || cityCoordinates.default;
+    const cost = meta.cost ?? activity.cost ?? deriveCostFromPriceLevel(activity.priceLevel);
+    const reservation = meta.reservation || activity.reservation || { type: 'walk-in' };
+    const bookingUrl = meta.reservation?.bookingUrl || activity.bookingUrl || reservation.bookingUrl;
+
+    return {
+        ...activity,
+        address: meta.address || activity.address || `${state.destination || 'Destination'}`,
+        coordinates: meta.coordinates || activity.coordinates || fallbackCoords,
+        cost,
+        reservation,
+        bookingUrl: bookingUrl || null,
+        defaultTransport: meta.defaultTransport || activity.defaultTransport
+    };
+}
+
+function deriveCostFromPriceLevel(priceLevel) {
+    if (!priceLevel) return null;
+    if (priceLevel === 'Free') return 0;
+    const dollarCount = (priceLevel.match(/\$/g) || []).length;
+    return [0, 15, 35, 70][dollarCount] || 25;
+}
+
+function formatCost(value) {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'number') return `$${value.toLocaleString()}`;
+    return value;
+}
+
 // ========================================
 // Initialization
 // ========================================
@@ -759,6 +1021,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initializeNewTripButton();
     initializeChatTabs();
     initializeInviteModal();
+    initializeMapPaneControls();
 });
 
 // ========================================
@@ -851,6 +1114,49 @@ function initializeNationality() {
     });
 }
 
+function initializeMapPaneControls() {
+    const collapseBtn = document.getElementById('mapCollapseBtn');
+    const mapPane = document.getElementById('mapPane');
+    const mapShowBtn = document.getElementById('mapShowBtn');
+    const itinerarySection = document.getElementById('itinerarySection');
+
+    if (mapPane) {
+        mapPane.classList.toggle('collapsed', state.mapCollapsed);
+    }
+
+    updateMapVisibility();
+
+    if (collapseBtn && mapPane) {
+        collapseBtn.addEventListener('click', () => {
+            state.mapCollapsed = !state.mapCollapsed;
+            updateMapVisibility();
+            if (!state.mapCollapsed) {
+                setTimeout(() => mapInstance?.invalidateSize(), 150);
+            }
+        });
+    }
+
+    if (mapShowBtn && mapPane) {
+        mapShowBtn.addEventListener('click', () => {
+            state.mapCollapsed = false;
+            updateMapVisibility();
+            setTimeout(() => mapInstance?.invalidateSize(), 150);
+        });
+    }
+
+    function updateMapVisibility() {
+        if (mapPane) {
+            mapPane.classList.toggle('collapsed', state.mapCollapsed);
+        }
+        if (mapShowBtn) {
+            mapShowBtn.style.display = state.mapCollapsed ? 'block' : 'none';
+        }
+        if (itinerarySection) {
+            itinerarySection.classList.toggle('map-collapsed', state.mapCollapsed);
+        }
+    }
+}
+
 // ========================================
 // Invite Modal
 // ========================================
@@ -923,6 +1229,11 @@ function generateItinerary() {
         const dest = state.destination.toLowerCase();
         let template = dest.includes('kyoto') ? sampleItineraries.kyoto : dest.includes('tokyo') ? sampleItineraries.tokyo : sampleItineraries.default;
         state.currentItinerary = JSON.parse(JSON.stringify(template));
+        state.selectedEvents = [];
+        state.selectedMapDay = 0;
+        state.mapCollapsed = false;
+
+        applyActivityMeta(state.currentItinerary);
 
         if (state.destination) {
             const cityName = state.destination.split(',')[0].trim();
@@ -942,10 +1253,14 @@ function generateItinerary() {
         renderVisaAndWeather();
         renderFlights();
         renderHotels();
-        renderTripMap();
         renderItinerary();
-        updateCosts();
         showItinerarySection();
+        // Initialize map after itinerary section is visible
+        setTimeout(() => {
+            renderTripMap();
+            initializeMapPaneControls();
+        }, 100);
+        updateCosts();
     }, 2500);
 }
 
@@ -957,8 +1272,8 @@ function hideLoading() { document.getElementById('loadingOverlay').classList.rem
 // ========================================
 
 function renderEvents() {
-    const dest = state.destination.toLowerCase();
-    const events = dest.includes('kyoto') ? eventsData.kyoto : dest.includes('tokyo') ? eventsData.tokyo : eventsData.default;
+    const destKey = getDestinationKey();
+    const events = eventsData[destKey] || [];
 
     const container = document.getElementById('eventsList');
     if (!container) return;
@@ -969,8 +1284,10 @@ function renderEvents() {
     }
 
     document.getElementById('eventsBanner').style.display = 'block';
-    container.innerHTML = events.map(event => `
-        <div class="event-item">
+    container.innerHTML = events.map(event => {
+        const isSelected = state.selectedEvents.includes(event.id);
+        return `
+        <div class="event-item ${isSelected ? 'selected' : ''}">
             <div class="event-info">
                 <div class="event-icon">${event.icon}</div>
                 <div class="event-details">
@@ -979,16 +1296,68 @@ function renderEvents() {
                 </div>
             </div>
             <button class="btn btn-primary event-add-btn" data-event="${event.id}">
-                ✨ Include in Plan
+                ${isSelected ? '✓ Added • Remove' : '✨ Include in Plan'}
             </button>
         </div>
-    `).join('');
+    `;
+    }).join('');
 
     container.querySelectorAll('.event-add-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            btn.textContent = '✓ Added!';
-            btn.disabled = true;
-            btn.style.background = 'var(--color-success)';
+            const eventId = btn.dataset.event;
+            const event = events.find(e => e.id === eventId);
+            if (!event || !state.currentItinerary) return;
+
+            const alreadySelected = state.selectedEvents.includes(eventId);
+            if (alreadySelected) {
+                state.selectedEvents = state.selectedEvents.filter(id => id !== eventId);
+                removeEventFromItinerary(eventId);
+            } else {
+                state.selectedEvents.push(eventId);
+                addEventToItinerary(event, destKey);
+            }
+
+            renderEvents();
+            renderItinerary();
+            renderTripMap();
+        });
+    });
+}
+
+function addEventToItinerary(event, destKey) {
+    const itinerary = state.currentItinerary;
+    if (!itinerary) return;
+
+    const targetDay = itinerary.days[state.selectedMapDay] || itinerary.days[0];
+    const activityFromEvent = attachActivityMeta({
+        id: `event-${event.id}`,
+        name: event.title,
+        description: event.description,
+        duration: '2 hours',
+        tags: ['Event', event.type],
+        area: 'Special Event',
+        category: 'Event',
+        priceLevel: '$$',
+        cost: event.cost ?? 0,
+        address: event.address,
+        coordinates: event.coordinates,
+        reservation: event.reservation
+    }, destKey);
+
+    targetDay.slots.evening = targetDay.slots.evening || [];
+    targetDay.slots.evening.push(activityFromEvent);
+}
+
+function removeEventFromItinerary(eventId) {
+    if (!state.currentItinerary) return;
+    const targetId = `event-${eventId}`;
+    state.currentItinerary.days.forEach(day => {
+        ['morning', 'afternoon', 'evening'].forEach(slot => {
+            const list = day.slots[slot] || [];
+            const idx = list.findIndex(a => a.id === targetId);
+            if (idx !== -1) {
+                list.splice(idx, 1);
+            }
         });
     });
 }
@@ -1072,45 +1441,150 @@ function renderFlights() {
 // ========================================
 
 function renderTripMap() {
-    const mapSvg = document.getElementById('mapSvg');
-    const legend = document.getElementById('mapLegend');
-    if (!mapSvg || !legend) return;
+    if (!state.currentItinerary) return;
+    initializeLeafletMap();
+    if (!mapInstance) return;
 
-    const days = state.currentItinerary?.days || [];
-    const colors = ['#60a5fa', '#34d399', '#f472b6', '#fbbf24', '#a78bfa'];
+    const dayIndex = Math.min(state.selectedMapDay ?? 0, state.currentItinerary.days.length - 1);
+    const day = state.currentItinerary.days[dayIndex];
+    const sequence = getDaySequence(day);
 
-    // Simple illustrated map
-    let svgContent = `
-        <defs>
-            <pattern id="mapPattern" patternUnits="userSpaceOnUse" width="20" height="20">
-                <circle cx="10" cy="10" r="1" fill="#ccc" opacity="0.3"/>
-            </pattern>
-        </defs>
-        <rect width="400" height="250" fill="url(#mapPattern)"/>
-        <path d="M50,200 Q100,150 150,180 T250,160 T350,190" stroke="#a8d5ba" stroke-width="3" fill="none" opacity="0.6"/>
-        <ellipse cx="200" cy="125" rx="120" ry="80" fill="#e8f4f0" stroke="#c8e0d8" stroke-width="2"/>
-        <text x="200" y="60" text-anchor="middle" font-size="12" fill="#666" font-weight="500">${state.destination || 'Your Destination'}</text>
-    `;
+    clearMapLayers();
 
-    // Add location dots for each day
-    days.forEach((day, i) => {
-        const x = 80 + (i * 100);
-        const y = 100 + (i % 2 ? 30 : 0);
-        svgContent += `
-            <circle cx="${x}" cy="${y}" r="14" fill="${colors[i % colors.length]}" opacity="0.8"/>
-            <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10" fill="white" font-weight="600">${i + 1}</text>
-        `;
+    if (sequence.length === 0) {
+        renderMapRoutesList([], day?.name || 'Day');
+        return;
+    }
+
+    sequence.forEach(activity => {
+        const coords = activity.coordinates;
+        const marker = L.marker([coords.lat, coords.lng], { title: activity.name });
+        marker.bindPopup(`<strong>${activity.name}</strong><br>${activity.address || ''}`);
+        marker.addTo(mapInstance);
+        mapMarkers.push(marker);
     });
 
-    mapSvg.innerHTML = svgContent;
+    const coordList = sequence.map(a => [a.coordinates.lat, a.coordinates.lng]);
+    mapRouteLine = L.polyline(coordList, { color: '#c45c4a', weight: 5, opacity: 0.85 }).addTo(mapInstance);
+    const bounds = L.latLngBounds(coordList);
+    mapInstance.fitBounds(bounds, { padding: [24, 24] });
+    setTimeout(() => mapInstance.invalidateSize(), 100);
 
-    // Legend
-    legend.innerHTML = days.map((day, i) => `
-        <div class="legend-item">
-            <div class="legend-dot day-${i + 1}"></div>
-            <span>Day ${i + 1}</span>
+    const legs = calculateRouteLegs(sequence);
+    renderMapRoutesList(legs, day?.name || 'Day');
+}
+
+function initializeLeafletMap() {
+    const mapEl = document.getElementById('tripMap');
+    if (!mapEl) {
+        console.warn('Map element not found');
+        return;
+    }
+    if (!mapInstance) {
+        try {
+            mapInstance = L.map(mapEl, { zoomControl: true });
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(mapInstance);
+            console.log('Map initialized successfully');
+        } catch (error) {
+            console.error('Error initializing map:', error);
+        }
+    } else {
+        setTimeout(() => {
+            mapInstance.invalidateSize();
+            console.log('Map size invalidated');
+        }, 50);
+    }
+}
+
+function clearMapLayers() {
+    mapMarkers.forEach(marker => marker.remove());
+    mapMarkers = [];
+    if (mapRouteLine) {
+        mapRouteLine.remove();
+        mapRouteLine = null;
+    }
+}
+
+function getDaySequence(day) {
+    if (!day) return [];
+    const destKey = getDestinationKey();
+    return ['morning', 'afternoon', 'evening']
+        .flatMap(slot => day.slots[slot] || [])
+        .map(activity => attachActivityMeta(activity, destKey))
+        .filter(a => a.coordinates);
+}
+
+function calculateRouteLegs(sequence) {
+    const legs = [];
+    for (let i = 0; i < sequence.length - 1; i++) {
+        const from = sequence[i];
+        const to = sequence[i + 1];
+        const distanceKm = haversineDistance(from.coordinates, to.coordinates);
+        const mode = chooseTransportMode(distanceKm, to.defaultTransport);
+        const durationMin = estimateTravelMinutes(distanceKm, mode);
+        legs.push({ from, to, distanceKm, mode, durationMin });
+    }
+    return legs;
+}
+
+function chooseTransportMode(distanceKm, preferred) {
+    if (preferred) return preferred;
+    if (distanceKm < 1.5) return 'walk';
+    if (distanceKm < 6) return 'metro';
+    if (distanceKm < 15) return 'bus';
+    return 'car';
+}
+
+function estimateTravelMinutes(distanceKm, mode) {
+    const speeds = { walk: 4, metro: 40, bus: 25, car: 45 };
+    const buffer = { walk: 5, metro: 8, bus: 6, car: 4 };
+    const speed = speeds[mode] || 30;
+    const base = (distanceKm / speed) * 60;
+    return Math.max(5, Math.round(base + (buffer[mode] || 5)));
+}
+
+function haversineDistance(a, b) {
+    const toRad = deg => deg * Math.PI / 180;
+    const R = 6371;
+    const dLat = toRad(b.lat - a.lat);
+    const dLon = toRad(b.lng - a.lng);
+    const lat1 = toRad(a.lat);
+    const lat2 = toRad(b.lat);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function renderMapRoutesList(legs, dayName) {
+    const routesEl = document.getElementById('mapRoutesList');
+    if (!routesEl) return;
+
+    if (!legs.length) {
+        routesEl.innerHTML = `<p class="map-routes-placeholder">Add stops to see the route for ${dayName}.</p>`;
+        return;
+    }
+
+    const modeIcons = { walk: '🚶', metro: '🚇', bus: '🚌', car: '🚗' };
+    const modeLabels = { walk: 'Walk', metro: 'Metro', bus: 'Bus', car: 'Car' };
+
+    routesEl.innerHTML = legs.map(leg => `
+        <div class="route-leg">
+            <div class="route-leg-icon">${modeIcons[leg.mode] || '➡️'}</div>
+            <div>
+                <div class="route-leg-title">${leg.from.name} → ${leg.to.name}</div>
+                <div class="route-leg-meta">${modeLabels[leg.mode] || leg.mode} • ${leg.durationMin} min • ${leg.distanceKm.toFixed(1)} km</div>
+            </div>
         </div>
     `).join('');
+}
+
+function recenterMap() {
+    if (!mapInstance || mapMarkers.length === 0) return;
+    const bounds = L.latLngBounds(mapMarkers.map(m => m.getLatLng()));
+    mapInstance.fitBounds(bounds, { padding: [24, 24] });
+    setTimeout(() => mapInstance.invalidateSize(), 50);
 }
 
 // ========================================
@@ -1227,7 +1701,7 @@ function renderItinerary() {
 
     const contentsContainer = document.getElementById('dayContents');
     contentsContainer.innerHTML = itinerary.days.map((day, i) => `
-    <div class="day-content ${i === 0 ? 'active' : ''}" data-day="${i}">
+    <div class="day-content ${(state.selectedDay === -1 || state.selectedDay === i) ? 'active' : ''}" data-day="${i}">
       <div class="day-header">
         <h3 class="day-name">${day.name}</h3>
         <p class="day-description">${day.description}</p>
@@ -1259,6 +1733,9 @@ function renderTimeSlot(label, activities) {
 
 function renderActivityCard(activity) {
     const imgUrl = activityImages[activity.id] || activityImages.default;
+    const costText = formatCost(activity.cost ?? deriveCostFromPriceLevel(activity.priceLevel));
+    const reservationType = activity.reservation?.type === 'required' ? 'Required reservation' : 'Walk-in only';
+    const bookingUrl = activity.reservation?.bookingUrl || activity.bookingUrl;
     return `
     <div class="activity-card" data-id="${activity.id}">
       <div class="activity-image">
@@ -1272,6 +1749,11 @@ function renderActivityCard(activity) {
         <p class="activity-description">${activity.description}</p>
         <div class="activity-tags">
           ${activity.tags.map(t => `<span class="activity-tag">${t}</span>`).join('')}
+        </div>
+        <div class="activity-meta-row">
+          ${costText ? `<span class="activity-cost">Est. ${costText}</span>` : ''}
+          <span class="activity-reservation ${reservationType === 'Required reservation' ? 'required' : ''}">${reservationType}</span>
+          ${bookingUrl ? `<a class="activity-book-link" href="${bookingUrl}" target="_blank" rel="noopener">Book</a>` : ''}
         </div>
       </div>
     </div>
@@ -1287,6 +1769,11 @@ function selectDay(dayIndex) {
         document.querySelectorAll('.day-content').forEach(c => c.classList.add('active'));
     } else {
         document.querySelectorAll('.day-content').forEach(c => c.classList.toggle('active', parseInt(c.dataset.day) === dayIndex));
+    }
+
+    if (dayIndex >= 0) {
+        state.selectedMapDay = dayIndex;
+        renderTripMap();
     }
 }
 
@@ -1329,6 +1816,9 @@ function openActivityDetail(activityId) {
     state.selectedActivity = activity;
 
     const imgUrl = activityImages[activity.id] || activityImages.default;
+    const reservationLabel = activity.reservation?.type === 'required' ? 'Required reservation' : 'Walk-in only';
+    const bookingLink = activity.reservation?.bookingUrl || activity.bookingUrl;
+    const costText = formatCost(activity.cost ?? deriveCostFromPriceLevel(activity.priceLevel)) || '-';
     const content = document.getElementById('detailContent');
     content.innerHTML = `
     <div class="detail-image"><img src="${imgUrl}" alt="${activity.name}"></div>
@@ -1342,6 +1832,9 @@ function openActivityDetail(activityId) {
       <div class="detail-attr"><div class="detail-attr-label">Best For</div><div class="detail-attr-value">${activity.goodFor?.join(', ') || 'Everyone'}</div></div>
     </div>
     <div class="detail-map">📍 Map coming soon</div>
+    <div class="detail-attr"><div class="detail-attr-label">Address</div><div class="detail-attr-value">${activity.address || '—'}</div></div>
+    <div class="detail-attr"><div class="detail-attr-label">Reservation</div><div class="detail-attr-value">${reservationLabel}${bookingLink ? ` • <a href="${bookingLink}" target="_blank" rel="noopener">Book</a>` : ''}</div></div>
+    <div class="detail-attr"><div class="detail-attr-label">Est. Cost</div><div class="detail-attr-value">${costText}</div></div>
     ${activity.rating ? `
     <div class="detail-reviews">
       <h4>Reviews</h4>
@@ -1533,9 +2026,13 @@ function initializeNewTripButton() {
 
 function resetState() {
     state.currentItinerary = null;
-    state.selectedDay = 0;
+    state.selectedDay = -1;
     state.selectedActivity = null;
     state.selectedHotel = null;
     state.chatHistory = [];
+    state.selectedEvents = [];
+    state.selectedMapDay = 0;
+    state.mapCollapsed = false;
+    clearMapLayers();
     document.getElementById('chatMessages').innerHTML = '<div class="chat-message assistant"><div class="message-bubble">Hi! Try "Make Day 2 lighter" or "Add more food spots."</div></div>';
 }

@@ -145,7 +145,7 @@ body {
 
 /* ========== Container ========== */
 .container {
-  max-width: 1100px;
+  max-width: 1400px;
   margin: 0 auto;
   padding: 0 var(--space-4);
 }
@@ -401,6 +401,12 @@ body {
 .itinerary-section {
   display: none;
   padding: 70px 0 var(--space-6);
+  padding-right: 480px;
+  position: relative;
+}
+
+.itinerary-section.map-collapsed {
+  padding-right: var(--space-4);
 }
 
 .itinerary-section.visible {
@@ -662,6 +668,43 @@ body {
   color: var(--color-text-secondary);
   margin-bottom: var(--space-2);
   line-height: 1.4;
+}
+
+.activity-meta-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+
+.activity-cost {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.activity-reservation {
+  font-size: 0.75rem;
+  color: var(--color-info);
+  background: rgba(90, 122, 159, 0.12);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.activity-reservation.required {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.activity-book-link {
+  font-size: 0.75rem;
+  color: var(--color-primary);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .activity-tags {
@@ -1195,6 +1238,11 @@ body {
   border-radius: var(--radius-md);
   padding: var(--space-3);
   box-shadow: var(--shadow-sm);
+  border: 1px solid transparent;
+}
+
+.event-item.selected {
+  border-color: var(--color-success);
 }
 
 .event-info {
@@ -1451,77 +1499,181 @@ body {
 
 /* ========== Trip Map ========== */
 .trip-map-section {
+  position: relative;
+}
+
+.map-pane {
+  position: fixed;
+  right: 24px;
+  top: 96px;
+  width: 420px;
+  height: calc(100vh - 140px);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  margin-bottom: var(--space-4);
-}
-
-.trip-map-section h3 {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  margin-bottom: var(--space-3);
-}
-
-.trip-map {
-  display: flex;
-  gap: var(--space-4);
-}
-
-.map-illustration {
-  flex: 1;
-  background: linear-gradient(135deg, #e8f4f8 0%, #d4e8e0 100%);
-  border-radius: var(--radius-md);
-  min-height: 200px;
-  position: relative;
-  overflow: hidden;
-}
-
-.map-svg {
-  width: 100%;
-  height: 100%;
-}
-
-.map-legend {
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  min-width: 120px;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  z-index: 120;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
-.legend-item {
+.map-pane.collapsed {
+  transform: translateX(110%);
+  opacity: 0;
+}
+
+.map-pane-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
+}
+
+.map-pane-subtitle {
   font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
 }
 
-.legend-dot {
-  width: 12px;
-  height: 12px;
+.map-collapse-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  transition: all 0.15s ease;
+}
+
+.map-collapse-btn:hover {
+  background: var(--color-border);
+  color: var(--color-text);
+}
+
+.map-collapse-btn svg {
+  transition: transform 0.2s ease;
+}
+
+.map-pane.collapsed .map-collapse-btn svg {
+  transform: rotate(180deg);
+}
+
+.map-container {
+  width: 100%;
+  height: 340px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.map-routes {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  background: var(--color-surface-alt);
+}
+
+.map-routes-placeholder {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.route-leg {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-light);
+  margin-bottom: var(--space-2);
+}
+
+.route-leg:last-child {
+  margin-bottom: 0;
+}
+
+.route-leg-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary-light);
   border-radius: 50%;
-  flex-shrink: 0;
+  font-size: 0.875rem;
 }
 
-.legend-dot.day-1 {
-  background: #60a5fa;
+.route-leg-title {
+  font-weight: 600;
+  font-size: 0.8125rem;
 }
 
-.legend-dot.day-2 {
-  background: #34d399;
+.route-leg-meta {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
 }
 
-.legend-dot.day-3 {
-  background: #f472b6;
+.map-show-btn {
+  position: fixed;
+  right: 24px;
+  top: 96px;
+  z-index: 121;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: var(--shadow-lg);
+  transition: all 0.2s ease;
 }
 
-.legend-dot.day-4 {
-  background: #fbbf24;
+.map-show-btn:hover {
+  background: var(--color-primary-hover);
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: var(--shadow-lg);
 }
 
-.legend-dot.day-5 {
-  background: #a78bfa;
+.map-show-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+@media (max-width: 1100px) {
+  .itinerary-section {
+    padding-right: 0;
+  }
+
+  .map-pane {
+    position: static;
+    width: 100%;
+    height: auto;
+    box-shadow: var(--shadow-md);
+    transform: none !important;
+    opacity: 1 !important;
+  }
+
+  .map-container {
+    height: 280px;
+  }
+
+  .map-shadow-space {
+    display: none;
+  }
 }
 
 /* ========== Total Trip Tab ========== */
